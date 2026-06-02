@@ -1,0 +1,11 @@
+# yaml-language-server: $schema=https://taskfile.dev/schema.json
+
+version: "3"
+
+tasks:
+  check:
+    desc: "linting and type checking"
+    cmds:
+      - uv run ruff check
+      - uv run ty check
+      - uv run pytest --quiet

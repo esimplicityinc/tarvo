@@ -8,9 +8,9 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    jira_cloud_id: str = "4d6696de-d90d-44d3-8301-371a769562ea"
-    jira_project_key: str = "TMET"
-    jira_project_id: str = "11470"
+    jira_cloud_id: str = ""
+    jira_project_key: str = ""
+    jira_project_id: str = ""
 
     jira_email: str = ""
     jira_api_token: str = ""
@@ -18,7 +18,7 @@ class Settings(BaseSettings):
 
     @computed_field  # type: ignore[prop-decorator]
     @property
-    def base_url(self) -> str:
+    def jira_base(self) -> str:
         return f"https://api.atlassian.com/ex/jira/{self.jira_cloud_id}/rest/api/3"
 
 

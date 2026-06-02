@@ -1,10 +1,10 @@
 import argparse
-import base64
 import sys
 from dataclasses import dataclass
 from typing import Any
 
-import httpx
+from jira import JIRA
+from jira.exceptions import JIRAError
 
 from tarvo.settings import settings
 
@@ -23,9 +23,14 @@ class Issue:
     url: str
 
 
-def auth_headers() -> dict[str, str]:
+def make_client() -> JIRA:
+    options: dict[str, str | bool | Any] = {
+        "server": f"https://api.atlassian.com/ex/jira/{settings.jira_cloud_id}",
+        "rest_api_version": "3",
+    }
+
     if settings.jira_bearer_token:
-        return {"Authorization": f"Bearer {settings.jira_bearer_token}"}
+        return JIRA(options=options, token_auth=settings.jira_bearer_token)
 
     if not settings.jira_email or not settings.jira_api_token:
         raise RuntimeError(
@@ -33,19 +38,7 @@ def auth_headers() -> dict[str, str]:
             "(or JIRA_BEARER_TOKEN) in the environment or .env file."
         )
 
-    encoded = base64.b64encode(
-        f"{settings.jira_email}:{settings.jira_api_token}".encode()
-    ).decode()
-    return {"Authorization": f"Basic {encoded}"}
-
-
-def make_client() -> httpx.Client:
-    headers = {
-        "Accept": "application/json",
-        "Content-Type": "application/json",
-        **auth_headers(),
-    }
-    return httpx.Client(headers=headers, timeout=30)
+    return JIRA(options=options, basic_auth=(settings.jira_email, settings.jira_api_token))
 
 
 def parse_issue(data: dict[str, Any]) -> Issue:
@@ -66,33 +59,29 @@ def parse_issue(data: dict[str, Any]) -> Issue:
 
 
 def get(issue_key: str) -> Issue:
-    with make_client() as client:
-        response = client.get(f"{settings.base_url}/issue/{issue_key}")
-        response.raise_for_status()
-    return parse_issue(response.json())
+    client = make_client()
+    return parse_issue(client.issue(issue_key).raw)
 
 
 def query(jql_fragment: str = "", max_results: int = 50) -> list[Issue]:
     base_jql = f"project = {settings.jira_project_key}"
     jql = f"{base_jql} AND {jql_fragment}" if jql_fragment.strip() else base_jql
-    payload = {
-        "jql": jql,
-        "maxResults": max_results,
-        "fields": [
-            "summary",
-            "status",
-            "issuetype",
-            "priority",
-            "assignee",
-            "labels",
-            "description",
-        ],
-    }
-    with make_client() as client:
-        response = client.post(f"{settings.base_url}/search/jql", json=payload)
-        response.raise_for_status()
-    data = response.json()
-    return [parse_issue(item) for item in data.get("issues", [])]
+    fields = [
+        "summary",
+        "status",
+        "issuetype",
+        "priority",
+        "assignee",
+        "labels",
+        "description",
+    ]
+    client = make_client()
+    issues = client.search_issues(
+        jql_str=jql,
+        maxResults=max_results,
+        fields=",".join(fields),
+    )
+    return [parse_issue(issue.raw) for issue in issues]
 
 
 def _print_issue(issue: Issue) -> None:
@@ -130,8 +119,10 @@ def main(argv: list[str] | None = None) -> int:
         for issue in issues:
             print(f"{issue.key:12s}  [{issue.status:10s}]  {issue.summary}")
         return 0
-    except httpx.HTTPStatusError as exc:
-        print(f"HTTP {exc.response.status_code}: {exc.response.text}", file=sys.stderr)
+    except JIRAError as exc:
+        status_code = exc.status_code if exc.status_code is not None else "unknown"
+        text = exc.text or str(exc)
+        print(f"HTTP {status_code}: {text}", file=sys.stderr)
         return 1
     except RuntimeError as exc:
         print(f"Error: {exc}", file=sys.stderr)

@@ -1,3 +1,5 @@
+![tarvo mascot](static/tarvo256.png)
+
 # tarvo
 
 `tarvo` is an intentionally small and narrow tool to make read-only queries of Jira, Github, and other services. It exists specifically to allow Agentic access to remote APIs in cases where MCP is specifically disallowed. Installation is:

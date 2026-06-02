@@ -1,10 +1,15 @@
 [project]
 name = "tarvo"
-version = "0.1.0"
+version = "0.2.0"
 description = "read-only api clients for jira, github, slack, and similar services"
 readme = "README.md"
-requires-python = ">=3.13"
-dependencies = ["httpx>=0.28.1", "pydantic-settings>=2.14.1"]
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+dependencies = [
+    "jira[cli]>=3.10.5",
+    "pydantic-settings>=2.14.1",
+]
 
 [project.scripts]
 tarvo = "tarvo:main"
@@ -14,4 +19,11 @@ requires = ["uv_build>=0.11.7,<0.12.0"]
 build-backend = "uv_build"
 
 [dependency-groups]
-dev = ["pytest>=9.0.3"]
+dev = [
+    "pytest>=9.0.3",
+    "ty>=0.0.42",
+]
+
+[project.urls]
+Homepage = "https://github.com/esimplicityinc/tarvo"
+Issues = "https://github.com/esimplicityinc/tarvo/issues"

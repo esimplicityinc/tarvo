@@ -2,7 +2,7 @@ import argparse
 import sys
 from typing import TextIO
 
-import httpx
+from jira.exceptions import JIRAError
 
 from tarvo.jira import make_client
 from tarvo.settings import settings
@@ -57,44 +57,36 @@ def run_doctor(
 
     resolved_jql = jql or f"project = {settings.jira_project_key} ORDER BY created DESC"
     print("\n-- Live check ---------------------------------------------", file=out)
-    print(f"  base_url : {settings.base_url}", file=out)
+    print(f"  base_url : {settings.jira_base}", file=out)
     print(f"  jql      : {resolved_jql}", file=out)
 
     try:
-        with make_client() as client:
-            project_response = client.get(
-                f"{settings.base_url}/project/{settings.jira_project_key}"
+        client = make_client()
+
+        project = client.project(settings.jira_project_key)
+        actual_id = str(project.raw.get("id", ""))
+        if actual_id and actual_id != settings.jira_project_id:
+            print(
+                f"\n  [warning] JIRA_PROJECT_ID={settings.jira_project_id} "
+                f"but Jira reports id={actual_id}",
+                file=out,
             )
-            project_response.raise_for_status()
-            actual_id = str(project_response.json().get("id", ""))
-            if actual_id and actual_id != settings.jira_project_id:
-                print(
-                    f"\n  [warning] JIRA_PROJECT_ID={settings.jira_project_id} "
-                    f"but Jira reports id={actual_id}",
-                    file=out,
-                )
-                ok = False
-            else:
-                print(f"  project  : OK (id={actual_id})", file=out)
+            ok = False
+        else:
+            print(f"  project  : OK (id={actual_id})", file=out)
 
-            payload = {
-                "jql": resolved_jql,
-                "maxResults": max_results,
-                "fields": ["id", "key"],
-            }
-            search_response = client.post(f"{settings.base_url}/search/jql", json=payload)
-            search_response.raise_for_status()
-            count = len(search_response.json().get("issues", []))
-            print(f"  search   : OK (total issues visible: {count})", file=out)
-
-    except httpx.HTTPStatusError as exc:
-        print(
-            f"\n[error] HTTP {exc.response.status_code}: {exc.response.text.strip()}",
-            file=err,
+        issues = client.search_issues(
+            jql_str=resolved_jql,
+            maxResults=max_results,
+            fields="id,key",
         )
-        return 1
-    except httpx.HTTPError as exc:
-        print(f"\n[error] Network/API error: {exc}", file=err)
+        count = len(issues)
+        print(f"  search   : OK (total issues visible: {count})", file=out)
+
+    except JIRAError as exc:
+        status_code = exc.status_code if exc.status_code is not None else "unknown"
+        text = exc.text or str(exc)
+        print(f"\n[error] HTTP {status_code}: {text.strip()}", file=err)
         return 1
 
     if ok:
