@@ -1,6 +1,6 @@
 [project]
 name = "tarvo"
-version = "0.2.0"
+version = "0.2.1"
 description = "read-only api clients for jira, github, slack, and similar services"
 readme = "README.md"
 requires-python = ">=3.11"
