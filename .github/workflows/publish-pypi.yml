@@ -11,6 +11,12 @@ jobs:
         runs-on: ubuntu-latest
         permissions:
             contents: read
+            id-token: write  # Required for Trusted Publishing
+        environment:
+            name: pypi
+            url: https://pypi.org/p/tarvo
+        env:
+            FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
         steps:
             - name: Check out repository
               uses: actions/checkout@v4
@@ -29,5 +35,5 @@ jobs:
             - name: Publish wheel to PyPI
               uses: pypa/gh-action-pypi-publish@release/v1
               with:
-                  password: ${{ secrets.PYPI_PUBLISH_TOKEN }}
+                  attestations: true
                   packages-dir: dist/
